@@ -59,7 +59,7 @@ public class CharacterSheetReflector extends UIPanelReflector {
                 var children = new UIPanelReflector((UIPanelAPI) row).getChildItems();
                 if(!children.isEmpty() && children.get(0) instanceof UIPanelAPI uiPanelAPI) {
                     var childrenOfChildren = new UIPanelReflector(uiPanelAPI).getChildItems();
-                    if(!childrenOfChildren.isEmpty() && childrenOfChildren instanceof ButtonAPI buttonAPI) {
+                    if(!childrenOfChildren.isEmpty() && childrenOfChildren.get(0) instanceof ButtonAPI buttonAPI) {
                         buttons.add(buttonAPI);
                     }
                 }

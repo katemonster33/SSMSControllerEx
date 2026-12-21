@@ -29,9 +29,17 @@ public final class ButtonReflector extends UIComponentReflector {
         UIPanelAPI btnInnerPanel = null;
         if(btnPanel != null) {
             if(rendererPanelInnerPanel == null) {
-                rendererPanelInnerPanel = new ClassReflector(btnPanel.getClass()).getDeclaredFields()[0];
+                for (var field : new ClassReflector(btnPanel.getClass()).getDeclaredFields()) {
+                    Object val = field.get(btnPanel);
+                    if (val instanceof UIPanelAPI panelAPI) {
+                        rendererPanelInnerPanel = field;
+                        return panelAPI;
+                    }
+                }
             }
-            btnInnerPanel = (UIPanelAPI) rendererPanelInnerPanel.get(btnPanel);
+            if(rendererPanelInnerPanel != null) {
+                btnInnerPanel = (UIPanelAPI) rendererPanelInnerPanel.get(btnPanel);
+            }
         }
         return btnInnerPanel;
     }

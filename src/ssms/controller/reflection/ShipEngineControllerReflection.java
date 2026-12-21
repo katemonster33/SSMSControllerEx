@@ -16,6 +16,8 @@ public class ShipEngineControllerReflection {
             mGetEffectiveStrafeAcceleration = new ClassReflector(c).getDeclaredMethod("getEffectiveStrafeAcceleration");
             if(mGetEffectiveStrafeAcceleration == null) {
                 Global.getLogger(SSMSControllerModPluginEx.class).error("Failed to find methods for " + original.getClass().getSimpleName() + "!");
+            } else {
+                initialized = true;
             }
         }
         return (float) mGetEffectiveStrafeAcceleration.invoke(original);

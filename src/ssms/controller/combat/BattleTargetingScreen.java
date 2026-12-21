@@ -23,7 +23,6 @@ import com.fs.starfarer.api.combat.CombatEngineAPI;
 import com.fs.starfarer.api.combat.FogOfWarAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.util.Pair;
-import com.fs.starfarer.combat.entities.Ship;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -116,7 +115,7 @@ public class BattleTargetingScreen extends InputScreenBase {
         ps = psCache.ps;
         targeting = new Targeting(targetsByDistance(engine.getShips(), ps.getLocation(), ps.getOwner() == 100 ? engine.getFogOfWar(0) : engine.getFogOfWar(ps.getOwner())));
         if ( targeting.hasTargets() ) {
-            ps.setShipTarget((Ship) targeting.next());
+            ps.setShipTarget(targeting.next());
             psCache.steeringController.onTargetSelected();
             scope.timeDilation(true,"TARGETING");
         }
@@ -146,12 +145,12 @@ public class BattleTargetingScreen extends InputScreenBase {
         }
         if ( controller.getButtonEvent(LogicalButtons.BumperRight) == 1 ) {
             if ( targeting.hasTargets() ) {
-                ps.setShipTarget((Ship) targeting.next());
+                ps.setShipTarget(targeting.next());
                 psCache.steeringController.onTargetSelected();
             }
         } else if ( controller.getButtonEvent(LogicalButtons.BumperLeft) == 1 ) {
             if ( targeting.hasTargets() ) {
-                ps.setShipTarget((Ship) targeting.previous());
+                ps.setShipTarget(targeting.previous());
                 psCache.steeringController.onTargetSelected();
             }
         } else if ( controller.getButtonEvent(LogicalButtons.Start) == 1 ) {

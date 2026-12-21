@@ -18,6 +18,7 @@ public class DialogBaseReflector extends UIPanelReflector {
         for(var field : dialogBaseReflector.getDeclaredFields()) {
             if(boolean.class.isAssignableFrom(field.getType())) {
                 absorbOutsideEvents = field;
+                break;
             }
         }
     }

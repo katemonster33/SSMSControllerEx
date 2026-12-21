@@ -28,7 +28,6 @@ import com.fs.starfarer.api.combat.ViewportAPI;
 import com.fs.starfarer.api.combat.WeaponAPI;
 import com.fs.starfarer.api.combat.WeaponGroupAPI;
 import com.fs.starfarer.api.util.Pair;
-import com.fs.starfarer.combat.entities.Ship;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -343,7 +342,7 @@ public class BattleSteeringScreen extends InputScreenBase {
             ShipAPI ps = psCache.ps;
             if ( ps != null ) {
                 ShieldAPI s = ps.getShield();
-                if ( s != null && s.isOn() && ((Ship)ps).getShield().isOmni() ) {
+                if ( s != null && s.isOn() && s.getType() == ShieldAPI.ShieldType.OMNI ) {
                     if ( ps.getShipTarget() == null ) {
                         ps.getShield().forceFacing(ps.getFacing() + scope.getOffsetFacingAngle());
                     } else {

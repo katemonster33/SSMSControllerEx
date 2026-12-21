@@ -65,7 +65,7 @@ public class CombatStateReflector {
 
             zoomTrackerField = csReflector.getDeclaredField("zoomTracker");
         } catch(Throwable ex) {
-            Global.getLogger(SSMSControllerModPluginEx.class).log(Level.FATAL, "Couldn't find essential methods of CombatState class!");
+            Global.getLogger(SSMSControllerModPluginEx.class).log(Level.FATAL, "Couldn't find essential methods of CombatState class!", ex);
         }
     }
 
@@ -99,7 +99,7 @@ public class CombatStateReflector {
     }
 
     public void setAutoOmniShield() {
-        autoOmniShield.set(cs, true);
+        autoOmniShield.set(null, true);
     }
     
     public void SetVideoFeedToShipTarget(ShipAPI shipTarget) {

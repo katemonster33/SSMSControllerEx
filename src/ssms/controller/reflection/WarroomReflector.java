@@ -3,7 +3,6 @@ package ssms.controller.reflection;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ui.ButtonAPI;
 import com.fs.starfarer.api.ui.UIPanelAPI;
-import com.fs.starfarer.coreui.P;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;

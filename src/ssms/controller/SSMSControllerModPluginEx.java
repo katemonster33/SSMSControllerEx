@@ -127,20 +127,21 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         });
 
         ClassReflector.suppressWarnings = true;
-        boolean comboBoxInit = false, fleetMemberUiInit = false;
+        boolean comboBoxInit = false, fleetMemberUiInit = false, cardinalSteerInit = false;
+        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         for(var clsName : getAllClasses()) {
             if(!comboBoxInit && clsName.startsWith("com.fs.starfarer.ui")) {
                 try {
-                    var clazz = Class.forName(clsName);
+                    var clazz = Class.forName(clsName, false, classLoader);
                     if(ComboBoxReflector.tryInit(clazz)) {
                         comboBoxInit = true;
                     }
-                } catch (Exception ex) {
+                } catch (Throwable ex) {
                     // Skip classes that can't be loaded
                 }
-            } else if(clsName.startsWith("com.fs.starfarer.combat.ai") && clsName.split("\\.").length == 6) {
+            } else if(!cardinalSteerInit && clsName.startsWith("com.fs.starfarer.combat.ai") && clsName.split("\\.").length == 6) {
                 try {
-                    var clazz = Class.forName(clsName);
+                    var clazz = Class.forName(clsName, false, classLoader);
                     var clazzReflector = new ClassReflector(clazz);
                     var ctors = clazzReflector.getDeclaredConstructors();
                     if(ctors.length == 1 && ctors[0].getParameterTypes().length == 0) {
@@ -153,15 +154,21 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
                                     paramTypes[1] == float.class &&
                                     paramTypes[2] == float.class) {
                                 SteeringController_Cardinal.initSteerMethod(method);
+                                cardinalSteerInit = true;
+                                break;
                             }
                         }
                     }
-                } catch (Exception ex) {
+                } catch (Throwable ex) {
                     // Skip classes that can't be loaded
                 }
             } else if(!fleetMemberUiInit && clsName.startsWith("com.fs.starfarer.coreui") && clsName.split("\\.").length == 5) {
-                if(FleetMemberViewReflector.tryInit(Class.forName(clsName))) {
-                    fleetMemberUiInit = true;
+                try {
+                    if(FleetMemberViewReflector.tryInit(Class.forName(clsName, false, classLoader))) {
+                        fleetMemberUiInit = true;
+                    }
+                } catch (Throwable ex) {
+                    // Skip classes that can't be loaded
                 }
             }
         }
