@@ -55,8 +55,7 @@ public class CodexUI extends InputScreenBase {
     @Override
     public void activate(Object... args) {
         activeCode = tryGetCodexDialog();
-        var getInnerPanel = new ClassReflector(activeCode.getClass()).findDeclaredMethod("getInnerPanel");
-        codexInnerPanel = new UIPanelReflector((UIPanelAPI) getInnerPanel.invoke(activeCode));
+        codexInnerPanel = new MessageBoxReflector((UIPanelAPI) activeCode).getInnerPanel();
         screenToReturnTo = (String)args[0];
         directionalUINavigator = new DirectionalUINavigator(new ArrayList<>()) {
             @Override

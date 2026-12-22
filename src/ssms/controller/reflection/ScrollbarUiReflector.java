@@ -1,20 +1,12 @@
 package ssms.controller.reflection;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ui.UIPanelAPI;
-
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class ScrollbarUiReflector extends UIPanelReflector {
 
-    MethodHandle getScrollbarValue;
-
-    public ScrollbarUiReflector(UIPanelAPI scrollbarObj) throws Throwable {
+    public ScrollbarUiReflector(UIPanelAPI scrollbarObj) {
         super(scrollbarObj);
-
-        getScrollbarValue = MethodHandles.lookup().findVirtual(scrollbarObj.getClass(), "getValue", MethodType.methodType(int.class));
     }
 
     public UIPanelAPI getPrivateObj() {
@@ -22,11 +14,6 @@ public class ScrollbarUiReflector extends UIPanelReflector {
     }
 
     public int getValue() {
-        try {
-            return (int)getScrollbarValue.invoke(panel);
-        } catch(Throwable ex) {
-            Global.getLogger(getClass()).warn("Couldn't get scrollbar's value!", ex);
-        }
-        return -1;
+        return StarsectorBridges.get().cargoTransferHandler.getScrollbarValue(panel);
     }
 }

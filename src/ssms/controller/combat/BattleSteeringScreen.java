@@ -44,7 +44,6 @@ import ssms.controller.enums.Joystick;
 import ssms.controller.enums.LogicalButtons;
 import ssms.controller.generic.CodexUI;
 import ssms.controller.reflection.CombatStateReflector;
-import ssms.controller.reflection.MethodReflector;
 import ssms.controller.reflection.UIPanelReflector;
 import ssms.controller.reflection.WeaponReflection;
 import ssms.controller.steering.SteeringController;

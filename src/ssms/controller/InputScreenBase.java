@@ -412,13 +412,11 @@ public class InputScreenBase {
 
     protected CodexDialog tryGetCodexDialog() {
         if (Global.getSettings().isShowingCodex()) { //isShowingCodex does not work in all cases as of 0.98
-            var state = AppDriver.getInstance().getCurrentState();
-            var stateReflector = new ClassReflector(state.getClass());
             if (Global.getCurrentState() == GameState.COMBAT) {
                 //Combat F2 with ship selected, simulator ship F2.
-                var getRibbon = stateReflector.getDeclaredMethod("getRibbon");
-                if (getRibbon != null) {
-                    var ribbon = new UIPanelReflector((UIPanelAPI) getRibbon.invoke(state));
+                var ribbonPanel = CombatStateReflector.GetInstance().getRibbon();
+                if (ribbonPanel != null) {
+                    var ribbon = new UIPanelReflector(ribbonPanel);
                     var temp = new UIPanelReflector(ribbon.getParent());
                     for(var child : temp.getChildPanels()) {
                         if(child instanceof CodexDialog codexDialog) {
@@ -430,12 +428,17 @@ public class InputScreenBase {
             }
 
             //F2 press, and in some other places
-            var getOverlayPanelForCodex = stateReflector.getDeclaredMethod("getOverlayPanelForCodex");
-            var codexOverlayPanel = new UIPanelReflector((UIPanelAPI) getOverlayPanelForCodex.invoke(state));
-
-            for(var child : codexOverlayPanel.getChildPanels()) {
-                if(child instanceof CodexDialog codexDialog) {
-                    return codexDialog;
+            UIPanelAPI overlayPanel = switch (Global.getCurrentState()) {
+                case COMBAT -> CombatStateReflector.GetInstance().getOverlayPanelForCodex();
+                case CAMPAIGN -> CampaignStateReflector.GetInstance().getOverlayPanelForCodex();
+                case TITLE -> new TitleScreenStateReflector().getOverlayPanelForCodex();
+            };
+            if (overlayPanel != null) {
+                var codexOverlayPanel = new UIPanelReflector(overlayPanel);
+                for(var child : codexOverlayPanel.getChildPanels()) {
+                    if(child instanceof CodexDialog codexDialog) {
+                        return codexDialog;
+                    }
                 }
             }
         }

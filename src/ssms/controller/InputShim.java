@@ -10,8 +10,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.InputImplementation;
-import ssms.controller.reflection.ClassReflector;
-import ssms.controller.reflection.FieldReflector;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
@@ -27,26 +26,20 @@ public class InputShim implements InputImplementation {
 
     static float screenScalingMultiplier = 1.0f;
 
-    static FieldReflector inputImplField, inputImplFieldKb;
-
-    static {
-        inputImplField = new ClassReflector(Mouse.class).getDeclaredField("implementation");
-        inputImplFieldKb = new ClassReflector(Keyboard.class).getDeclaredField("implementation");
-    }
-
     public static void install() {
         if(instance != null) {
             Global.getLogger(InputShim.class).info("Input shim already installed!");
         } else {
-            InputImplementation originalImpl = (InputImplementation) inputImplField.get(null);
-            InputImplementation originalImplKb = (InputImplementation) inputImplFieldKb.get(null);
+            var bridge = StarsectorBridges.get().inputShim;
+            InputImplementation originalImpl = bridge.getMouseImplementation();
+            InputImplementation originalImplKb = bridge.getKeyboardImplementation();
             if (originalImpl != originalImplKb) {
                 // we probably won't ever hit this, this is only if we recreate the InputEventReflector and then reinstall the existing shim
                 throw new RuntimeException("Can't create input shim - keyboard/mouse input implementations use different objects!");
             } else {
                 instance = new InputShim(originalImpl);
-                inputImplField.set(null, instance);
-                inputImplFieldKb.set(null, instance);
+                bridge.setMouseImplementation(instance);
+                bridge.setKeyboardImplementation(instance);
             }
         }
         screenScalingMultiplier = Global.getSettings().getScreenScaleMult();
@@ -76,14 +69,15 @@ public class InputShim implements InputImplementation {
         if(instance == null) {
             Global.getLogger(InputShim.class).info("Input shim already installed!");
         } else {
-            InputImplementation originalImpl = (InputImplementation) inputImplField.get(null);
-            InputImplementation originalImplKb = (InputImplementation) inputImplFieldKb.get(null);
+            var bridge = StarsectorBridges.get().inputShim;
+            InputImplementation originalImpl = bridge.getMouseImplementation();
+            InputImplementation originalImplKb = bridge.getKeyboardImplementation();
             if (originalImpl != originalImplKb) {
                 // we probably won't ever hit this, if we do, then ruh-roh.
                 throw new RuntimeException("Can't remove input shim - keyboard/mouse input implementations use different objects!");
             } else {
-                inputImplField.set(null, instance.realImpl);
-                inputImplFieldKb.set(null, instance.realImpl);
+                bridge.setMouseImplementation(instance.realImpl);
+                bridge.setKeyboardImplementation(instance.realImpl);
                 instance = null;
             }
         }

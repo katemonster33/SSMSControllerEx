@@ -12,7 +12,7 @@ import ssms.controller.HandlerController;
 import ssms.controller.enums.Indicators;
 import ssms.controller.enums.Joystick;
 import ssms.controller.reflection.CombatStateReflector;
-import ssms.controller.reflection.MethodReflector;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,12 +21,6 @@ public class SteeringController_Cardinal extends SteeringController_Base {
     protected ShipAPI ps;
     protected HandlerController handler;
     protected List<Pair<Indicators, String>> indicators;
-
-    static MethodReflector steerCardinal;
-
-    public static void initSteerMethod(MethodReflector steerCardinal) {
-        SteeringController_Cardinal.steerCardinal = steerCardinal;
-    }
 
     public SteeringController_Cardinal() {
         indicators = new ArrayList<>();
@@ -42,7 +36,7 @@ public class SteeringController_Cardinal extends SteeringController_Base {
             if(ps.getVelocity().length() > maxSpeed) {
                 ps.giveCommand(ShipCommand.DECELERATE, null, -1);
             } else {
-                steerCardinal.invoke(null, ps, angle, maxSpeed);
+                StarsectorBridges.get().cardinalSteer.steer(ps, angle, maxSpeed);
             }
         }
     }

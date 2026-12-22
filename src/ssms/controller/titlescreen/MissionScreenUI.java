@@ -20,6 +20,7 @@ import ssms.controller.inputhelper.AnalogJoystickHandler;
 import ssms.controller.inputhelper.DirectionalUINavigator;
 import ssms.controller.inputhelper.KeySender;
 import ssms.controller.reflection.*;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -113,26 +114,12 @@ public class MissionScreenUI extends InputScreenBase {
     }
 
     static class MissionWidgetReflector extends UIPanelReflector {
-        MethodReflector getMissionDetail;
-        MethodReflector getMissionList;
-        FieldReflector isMissionSelected;
-        FieldReflector missionItemList;
         public MissionWidgetReflector(UIPanelAPI missionWidget) {
             super(missionWidget);
-            ClassReflector missionReflector = new ClassReflector(missionWidget.getClass());
-            this.getMissionDetail = missionReflector.getDeclaredMethod("getMissionDetail");
-            this.getMissionList = missionReflector.getDeclaredMethod("getMissionList");
-
-            ClassReflector missionListReflector = new ClassReflector(getMissionList.getReturnType());
-            for(var missionListField : missionListReflector.getDeclaredFields()) {
-                if(List.class.isAssignableFrom(missionListField.getType())) {
-                    missionItemList = missionListField;
-                }
-            }
         }
 
         public UIPanelReflector getMissionDetail() {
-            return new UIPanelReflector((UIPanelAPI) getMissionDetail.invoke(getPanel()));
+            return new UIPanelReflector(StarsectorBridges.get().missionWidget.getMissionDetail(getPanel()));
         }
 
         public ScrollPanelReflector getMissionDetailScrolledText() {
@@ -145,11 +132,12 @@ public class MissionScreenUI extends InputScreenBase {
         }
 
         public UIPanelReflector getMissionList() {
-            return new UIPanelReflector((UIPanelAPI) getMissionList.invoke(getPanel()));
+            return new UIPanelReflector(StarsectorBridges.get().missionWidget.getMissionList(getPanel()));
         }
 
         public List<UIComponentAPI> getMissionItems() {
-            List<?> missionUiItems = (List<?>) missionItemList.get(getMissionList.invoke(getPanel()));
+            var bridge = StarsectorBridges.get().missionWidget;
+            List<?> missionUiItems = bridge.getMissionListItems(bridge.getMissionList(getPanel()));
             List<UIComponentAPI> output = new ArrayList<>();
             for(var item : missionUiItems) {
                 if(item instanceof UIComponentAPI componentAPI) {
@@ -160,19 +148,11 @@ public class MissionScreenUI extends InputScreenBase {
         }
 
         public int getMissionIndexSelected() {
+            var bridge = StarsectorBridges.get().missionWidget;
             var lst = getMissionItems();
             int index = 0;
             for(var item : lst) {
-                if(isMissionSelected == null) {
-                    ClassReflector missionCls = new ClassReflector(item.getClass());
-                    for(var field : missionCls.getDeclaredFields()) {
-                        if(field.getType() == boolean.class) {
-                            isMissionSelected = field;
-                            break;
-                        }
-                    }
-                }
-                if(((boolean)isMissionSelected.get(item))) {
+                if (bridge.isMissionItemSelected(item)) {
                     return index;
                 }
                 index++;

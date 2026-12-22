@@ -1,32 +1,17 @@
 package ssms.controller.reflection;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ui.UIPanelAPI;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class CoreUIHUD extends UIPanelReflector {
-
-    static Class<?> coreUiHudType = null;
-    static MethodReflector forceSync = null;
 
     public CoreUIHUD(UIPanelAPI uiPanelAPI) {
         super(uiPanelAPI);
     }
 
     public static CoreUIHUD tryGet(UIPanelAPI pnl) {
-        if(coreUiHudType != null) {
-            if(coreUiHudType.isAssignableFrom(pnl.getClass())) {
-                return new CoreUIHUD(pnl);
-            }
-        } else {
-            try {
-                forceSync = new ClassReflector(pnl.getClass()).getDeclaredMethod("forceSync");
-                if(forceSync != null) {
-                    coreUiHudType = pnl.getClass();
-                    return new CoreUIHUD(pnl);
-                }
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
+        if (pnl != null && StarsectorBridges.get().coreUiHudCls.isAssignableFrom(pnl.getClass())) {
+            return new CoreUIHUD(pnl);
         }
         return null;
     }

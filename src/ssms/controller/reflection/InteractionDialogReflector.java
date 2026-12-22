@@ -3,36 +3,29 @@ package ssms.controller.reflection;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CoreUIAPI;
 import com.fs.starfarer.api.campaign.InteractionDialogAPI;
-import com.fs.starfarer.api.campaign.InteractionDialogPlugin;
 import com.fs.starfarer.api.ui.UIPanelAPI;
-
-import java.util.Objects;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class InteractionDialogReflector extends UIPanelReflector {
-    static InteractionDialogReflector instance;
-    static MethodReflector getCoreUI;
-    static ClassReflector interactionDialogCls;
+
     public InteractionDialogReflector(InteractionDialogAPI interactionDialogAPI) {
         super((UIPanelAPI) interactionDialogAPI);
-        interactionDialogCls = new ClassReflector(interactionDialogAPI.getClass());
-        getCoreUI = interactionDialogCls.getDeclaredMethod("getCoreUI");
     }
 
     public CoreUIAPI getCoreUI(InteractionDialogAPI interactionDialogAPI) {
-        return (CoreUIAPI) getCoreUI.invoke(interactionDialogAPI);
+        return StarsectorBridges.get().interactionDialog.getCoreUI(interactionDialogAPI);
     }
 
     public static InteractionDialogReflector getCurrentInstance() {
         var interactDialog = Global.getSector().getCampaignUI().getCurrentInteractionDialog();
-        if(interactDialog != null) {
+        if (interactDialog != null) {
             return new InteractionDialogReflector(interactDialog);
-        } else {
-            return null;
         }
+        return null;
     }
 
     public boolean isCoreUiOpen() {
-        var coreUi = new UIPanelReflector((UIPanelAPI) getCoreUI.invoke(panel));
+        var coreUi = new UIPanelReflector((UIPanelAPI) StarsectorBridges.get().interactionDialog.getCoreUI((InteractionDialogAPI) panel));
         return coreUi.getParent() != null;
     }
 }

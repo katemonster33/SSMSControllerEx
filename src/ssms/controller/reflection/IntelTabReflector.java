@@ -1,19 +1,15 @@
 package ssms.controller.reflection;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CoreUIAPI;
 import com.fs.starfarer.api.ui.UIPanelAPI;
 import com.fs.starfarer.campaign.comms.v2.EventsPanel;
 import com.fs.starfarer.campaign.ui.intel.FactionIntelPanel;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class IntelTabReflector extends UIPanelReflector {
     CoreUIAPI coreUIAPI;
     BorderedPanelReflector borderedPanelReflector;
     UIPanelAPI intelUiParent;
-    static Class<?> intelTabCls;
-    static MethodReflector getFactionPanel;
-    static MethodReflector getEventsPanel;
-    static MethodReflector getPlanetsPanel;
 
     private IntelTabReflector(CoreUIAPI coreUIAPI, BorderedPanelReflector borderedPanelReflector, UIPanelAPI intelUiParent) {
         super(intelUiParent);
@@ -23,15 +19,15 @@ public class IntelTabReflector extends UIPanelReflector {
     }
 
     public EventsPanel getEventsPanel() {
-        return (EventsPanel) getEventsPanel.invoke(intelUiParent);
+        return StarsectorBridges.get().intelTab.getEventsPanel(intelUiParent);
     }
 
     public FactionIntelPanel getFactionIntelPanel() {
-        return (FactionIntelPanel) getFactionPanel.invoke(intelUiParent);
+        return StarsectorBridges.get().intelTab.getFactionPanel(intelUiParent);
     }
 
     public UIPanelReflector getPlanetTabData() {
-        return new UIPanelReflector((UIPanelAPI) getPlanetsPanel.invoke(intelUiParent));
+        return new UIPanelReflector(StarsectorBridges.get().intelTab.getPlanetsPanel(intelUiParent));
     }
 
     public BorderedPanelReflector getBorderedPanel() {
@@ -39,19 +35,10 @@ public class IntelTabReflector extends UIPanelReflector {
     }
 
     public static IntelTabReflector TryGet(CoreUIAPI coreUIAPI, UIPanelReflector intelPanelReflector) {
-        if(intelTabCls == null) {
-            var intelTabUi = intelPanelReflector.getPanel();
-            ClassReflector intelTabClsReflector = new ClassReflector(intelTabUi.getClass());
-            getFactionPanel = intelTabClsReflector.getDeclaredMethod("getFactionPanel");
-            getEventsPanel = intelTabClsReflector.getDeclaredMethod("getEventsPanel");
-            getPlanetsPanel = intelTabClsReflector.getDeclaredMethod("getPlanetsPanel");
-            if(getFactionPanel != null && getEventsPanel != null && getPlanetsPanel != null) {
-                intelTabCls = intelTabUi.getClass();
-                return new IntelTabReflector(coreUIAPI, BorderedPanelReflector.TryGet(coreUIAPI, intelPanelReflector.getParent()), intelTabUi);
-            }
-        } else if(intelTabCls.isAssignableFrom(intelPanelReflector.getPanel().getClass())) {
+        UIPanelAPI intelTabUi = intelPanelReflector.getPanel();
+        if (intelTabUi != null && StarsectorBridges.get().intelTabCls.isAssignableFrom(intelTabUi.getClass())) {
             var borderedPanel = BorderedPanelReflector.TryGet(coreUIAPI, intelPanelReflector.getParent());
-            return new IntelTabReflector(coreUIAPI, borderedPanel, intelPanelReflector.getPanel());
+            return new IntelTabReflector(coreUIAPI, borderedPanel, intelTabUi);
         }
         return null;
     }

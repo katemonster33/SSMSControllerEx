@@ -28,6 +28,8 @@ import ssms.controller.enums.*;
 import ssms.controller.generic.CodexUI;
 import ssms.controller.generic.MessageBoxScreen;
 import ssms.controller.reflection.*;
+import ssms.controller.reflection.compiler.JInputBridges;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 import ssms.controller.steering.SteeringController;
 import ssms.controller.steering.SteeringController_Cardinal;
 import ssms.controller.steering.SteeringController_FreeFlight;
@@ -38,7 +40,6 @@ import com.fs.starfarer.api.BaseModPlugin;
 import com.fs.starfarer.api.Global;
 
 import java.io.IOException;
-import java.lang.reflect.Modifier;
 import java.util.*;
 import java.util.regex.*;
 import java.net.JarURLConnection;
@@ -126,60 +127,10 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
             }
         });
 
-        ClassReflector.suppressWarnings = true;
-        boolean comboBoxInit = false, fleetMemberUiInit = false, cardinalSteerInit = false;
-        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-        for(var clsName : getAllClasses()) {
-            if(!comboBoxInit && clsName.startsWith("com.fs.starfarer.ui")) {
-                try {
-                    var clazz = Class.forName(clsName, false, classLoader);
-                    if(ComboBoxReflector.tryInit(clazz)) {
-                        comboBoxInit = true;
-                    }
-                } catch (Throwable ex) {
-                    // Skip classes that can't be loaded
-                }
-            } else if(!cardinalSteerInit && clsName.startsWith("com.fs.starfarer.combat.ai") && clsName.split("\\.").length == 6) {
-                try {
-                    var clazz = Class.forName(clsName, false, classLoader);
-                    var clazzReflector = new ClassReflector(clazz);
-                    var ctors = clazzReflector.getDeclaredConstructors();
-                    if(ctors.length == 1 && ctors[0].getParameterTypes().length == 0) {
-                        for(var method : clazzReflector.getDeclaredMethods()) {
-                            var paramTypes = method.getParameterTypes();
-                            if(paramTypes.length == 3 &&
-                                    (method.getModifiers() & Modifier.STATIC) != 0 &&
-                                    method.getReturnType() == void.class &&
-                                    CombatEntityAPI.class.isAssignableFrom(paramTypes[0]) &&
-                                    paramTypes[1] == float.class &&
-                                    paramTypes[2] == float.class) {
-                                SteeringController_Cardinal.initSteerMethod(method);
-                                cardinalSteerInit = true;
-                                break;
-                            }
-                        }
-                    }
-                } catch (Throwable ex) {
-                    // Skip classes that can't be loaded
-                }
-            } else if(!fleetMemberUiInit && clsName.startsWith("com.fs.starfarer.coreui") && clsName.split("\\.").length == 5) {
-                try {
-                    if(FleetMemberViewReflector.tryInit(Class.forName(clsName, false, classLoader))) {
-                        fleetMemberUiInit = true;
-                    }
-                } catch (Throwable ex) {
-                    // Skip classes that can't be loaded
-                }
-            }
-        }
-        ClassReflector.suppressWarnings = false;
+        StarsectorBridges.init(getAllClasses());
         Global.getLogger(InputShim.class).setLevel(Level.ERROR);
         oldMappingsJson = obj.getJSONObject("controllerMappings");
         indicatorsByController = configureSettingsApplicationController(obj.getJSONObject("graphics"));
-        var testPnl = Global.getSettings().createCustom(1.f, 1.f, null);
-        var testElem = testPnl.createUIElement(1.f, 1.f, false);
-        var testBtn = testElem.addButton("TEST", null, 1.f, 1.f, 0.f);
-        ButtonReflector.init(testBtn.getClass());
 
         try {
             InputShim.install();
@@ -460,11 +411,11 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         if(con.getAxisCount() == 0) return;
         try {
             List<Pair<Integer, Integer>> instances = new ArrayList<>();
-            var axes = (List<?>) new ClassReflector(con.getClass()).getDeclaredField("axes").get(con);
+            var axes = JInputBridges.controller(con.getClass()).getAxes(con);
             for(int axisIdx = 0; axisIdx < axes.size(); axisIdx++) {
                 var axis = axes.get(axisIdx);
-                var obj = new ClassReflector(axis.getClass()).getDeclaredField("object").get(axis);
-                instances.add(new Pair<>((int) new ClassReflector(obj.getClass()).getDeclaredField("instance").get(obj), axisIdx));
+                var obj = JInputBridges.axis(axis.getClass()).getObject(axis);
+                instances.add(new Pair<>(JInputBridges.axisObject(obj.getClass()).getInstance(obj), axisIdx));
             }
             instances.sort(Comparator.comparingInt(o -> o.one));
             for(var axisMapping : conMap.getMappedAxes()) {
@@ -505,9 +456,9 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         String platform = System.getProperty("os.name");
         try {
             if(platform.contains("Windows")) {
-                var privateDev = new ClassReflector(con.getClass()).getDeclaredField("target").get(con);
-                var device = new ClassReflector(privateDev.getClass()).getDeclaredField("device").get(privateDev);
-                var address = (long) new ClassReflector(device.getClass()).getDeclaredField("address").get(device);
+                var privateDev = JInputBridges.controller(con.getClass()).getTarget(con);
+                var device = JInputBridges.directInputTarget(privateDev.getClass()).getDevice(privateDev);
+                var address = JInputBridges.directInputDevice(device.getClass()).getAddress(device);
                 var vidpid = DirectInputDeviceEx.GetVidPid(address);
                 if(vidpid != 0) {
                     return makeControllerGuid((int)(vidpid & 0xFFFF), (int)((vidpid >> 16) & 0xFFFF), 0);
@@ -515,14 +466,14 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
             } else if(platform.contains("Mac OS X")) {
                 return null;
             } else if(platform.contains("Linux")) {
-                var target = new ClassReflector(con.getClass()).getDeclaredField("target").get(con);
-                var eventController = new ClassReflector(target.getClass()).getDeclaredField("eventController").get(target);
-                var device = new ClassReflector(eventController.getClass()).getDeclaredField("device").get(eventController);
-                var inputDeviceId = new ClassReflector(device.getClass()).getDeclaredField("input_id").get(device);
-                var inputDevReflector = new ClassReflector(inputDeviceId.getClass());
-                int vendor = (int)inputDevReflector.getDeclaredField("vendor").get(inputDeviceId);
-                int product = (int) inputDevReflector.getDeclaredField("product").get(inputDeviceId);
-                int version = (int) inputDevReflector.getDeclaredField("version").get(inputDeviceId);
+                var target = JInputBridges.controller(con.getClass()).getTarget(con);
+                var eventController = JInputBridges.linuxTarget(target.getClass()).getEventController(target);
+                var device = JInputBridges.linuxEventController(eventController.getClass()).getDevice(eventController);
+                var inputDeviceId = JInputBridges.linuxDevice(device.getClass()).getInputId(device);
+                var idBridge = JInputBridges.linuxInputId(inputDeviceId.getClass());
+                int vendor = idBridge.getVendor(inputDeviceId);
+                int product = idBridge.getProduct(inputDeviceId);
+                int version = idBridge.getVersion(inputDeviceId);
                 return makeControllerGuid(vendor, product, version);
             }
         } catch(Throwable ex) {

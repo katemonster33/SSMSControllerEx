@@ -12,10 +12,8 @@ import ssms.controller.enums.Joystick;
 import ssms.controller.enums.LogicalButtons;
 import ssms.controller.inputhelper.KeySender;
 import ssms.controller.reflection.*;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -132,13 +130,7 @@ public class CargoStackPickerScreen  extends InputScreenBase {
     private void moveNewCargoStackToOtherGrid() {
         var cargoGridSrc = cargoTransferHandler.getOrigStackSource();
         if(cargoGridSrc == null) return;
-        CargoDataGridView stackView = null;
-        try {
-            MethodHandle getCargoDataView = MethodHandles.lookup().findVirtual(cargoGridSrc.getClass(), "getCargoDataView", MethodType.methodType(CargoDataGridView.class));
-            stackView = (CargoDataGridView) getCargoDataView.invoke(cargoGridSrc);
-        } catch(Throwable ex) {
-            Global.getLogger(getClass()).error("Couldn't fetch source cargo data grid!", ex);
-        }
+        CargoDataGridView stackView = StarsectorBridges.get().cargoTransferHandler.getCargoDataView(cargoGridSrc);
         if(stackView == null) return;
         var gridToMoveTo = stackView == tradeUiReflector.getPlayerCargoView().getPrivateObject() ? tradeUiReflector.getOtherCargoView() : tradeUiReflector.getPlayerCargoView();
         var pickedUpStack = cargoTransferHandler.getPickedUpStack();

@@ -17,18 +17,13 @@ import ssms.controller.generic.MessageBoxScreen;
 import ssms.controller.inputhelper.DirectionalUINavigator;
 import ssms.controller.inputhelper.KeySender;
 import ssms.controller.reflection.*;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.security.Key;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class DialogUI extends InputScreenBase {
     UIPanelReflector optionsPanel;
-    MethodHandle doButtonClick;
     InteractionDialogReflector  interactReflector;
     InteractionDialogAPI interactionDialogAPI;
     public static final String ID = "Dialog";
@@ -48,21 +43,12 @@ public class DialogUI extends InputScreenBase {
         addButtonPressHandler("Confirm", LogicalButtons.A, (float advance) -> clickButton());
         if(interactionDialogAPI != null) {
             optionsPanel = new UIPanelReflector((UIPanelAPI) interactionDialogAPI.getOptionPanel());
-            try {
-                doButtonClick = MethodHandles.lookup().findVirtual(optionsPanel.getPanel().getClass(), "actionPerformed", MethodType.methodType(void.class, Object.class, Object.class));
-            } catch(Throwable ex) {
-                Global.getLogger(getClass()).log(Level.FATAL, "Couldn't get the main menu buttons!");
-            }
         }
     }
 
     public void clickButton() {
         if(directionalUINavigator.getSelected() != null && directionalUINavigator.getSelected().component instanceof ButtonAPI selectedButton) {
-            try {
-                doButtonClick.invoke(optionsPanel.getPanel(), null, selectedButton);
-            } catch(Throwable ex) {
-                Global.getLogger(getClass()).log(Level.ERROR, "couldn't fire button event!");
-            }
+            StarsectorBridges.get().optionPanel.actionPerformed(optionsPanel.getPanel(), null, selectedButton);
         }
     }
 

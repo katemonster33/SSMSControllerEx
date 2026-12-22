@@ -3,23 +3,14 @@ package ssms.controller.reflection;
 import com.fs.starfarer.api.ui.ScrollPanelAPI;
 import com.fs.starfarer.api.ui.UIComponentAPI;
 import com.fs.starfarer.api.ui.UIPanelAPI;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class ScrollPanelReflector extends UIPanelReflector {
-    static MethodReflector ensureVisible;
-    static MethodReflector clampOffset;
     ScrollPanelAPI scrollPanelAPI;
-    static MethodReflector scrollToY;
-    static MethodReflector getContentContainer;
 
     public ScrollPanelReflector(ScrollPanelAPI scrollPanelAPI) {
         super((UIPanelAPI) scrollPanelAPI);
         this.scrollPanelAPI = scrollPanelAPI;
-
-        ClassReflector scrollPanelCls =new ClassReflector(scrollPanelAPI.getClass());
-        ensureVisible = scrollPanelCls.findDeclaredMethod("ensureVisible");
-        clampOffset = scrollPanelCls.getDeclaredMethod("clampOffset");
-        scrollToY = scrollPanelCls.getDeclaredMethod("scrollToY", float.class);
-        getContentContainer = scrollPanelCls.getDeclaredMethod("getContentContainer");
     }
 
     public ScrollPanelAPI getScrollPanel() {
@@ -27,15 +18,15 @@ public class ScrollPanelReflector extends UIPanelReflector {
     }
 
     public void clampOffset() {
-        clampOffset.invoke(scrollPanelAPI);
+        StarsectorBridges.get().scrollPanel.clampOffset(scrollPanelAPI);
     }
 
     public UIPanelAPI getContentContainer() {
-        return (UIPanelAPI) getContentContainer.invoke(scrollPanelAPI);
+        return StarsectorBridges.get().scrollPanel.getContentContainer(scrollPanelAPI);
     }
 
     public void ensureVisible(UIComponentAPI component) {
-        ensureVisible.invoke(scrollPanelAPI, component);
+        StarsectorBridges.get().scrollPanel.ensureVisible(scrollPanelAPI, component);
     }
 
     public void scrollToY(float yVal) {

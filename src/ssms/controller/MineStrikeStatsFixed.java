@@ -23,9 +23,8 @@ import com.fs.starfarer.api.combat.ShipwideAIFlags;
 import com.fs.starfarer.api.impl.combat.MineStrikeStats;
 import com.fs.starfarer.api.plugins.ShipSystemStatsScript;
 import com.fs.starfarer.api.util.Misc;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import org.lwjgl.util.vector.Vector2f;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 /**
  * When looking up the AI flag {@link com.fs.starfarer.api.combat.ShipwideAIFlags.AIFlags#SYSTEM_TARGET_COORDS SYSTEM_TARGET_COORDS} the original code
@@ -69,13 +68,7 @@ public class MineStrikeStatsFixed extends MineStrikeStats {
                         target.scale(max);
                         Vector2f.add(target, ship.getLocation(), target);
                     }
-                    try {
-                        Method m = MineStrikeStats.class.getDeclaredMethod("findClearLocation", ShipAPI.class, Vector2f.class);
-                        m.setAccessible(true);
-                        target = (Vector2f) m.invoke(this, ship, target);
-                    } catch (NoSuchMethodException | SecurityException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
-                        target = null;
-                    }
+                    target = StarsectorBridges.get().mineStrike.findClearLocation(this, ship, target);
                     if (target != null) {
                         spawnMine(ship, target);
                     }

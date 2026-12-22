@@ -13,6 +13,7 @@ import ssms.controller.inputhelper.DirectionalUINavigator;
 import ssms.controller.inputhelper.KeySender;
 import ssms.controller.inputhelper.DirectionalUINavigator.NavigationObject;
 import ssms.controller.reflection.*;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +24,6 @@ public class NewGameUI extends InputScreenBase {
     DirectionalUINavigator directionalUINavigator;
     UIPanelReflector newGameUiPanel;
     List<ButtonAPI> uiButtons;
-    MethodReflector ensurePortraitVisible;
     MessageBoxReflector portraitPicker;
     UIPanelAPI portraitScroller;
     boolean portraitPickerOpen = false;
@@ -44,7 +44,7 @@ public class NewGameUI extends InputScreenBase {
             public void onSelect(NavigationObject selectedObj) {
                 super.onSelect(selectedObj);
                 if (portraitPickerOpen && selectedObj.tag instanceof ScrollPanelReflector) {
-                    ensurePortraitVisible.invoke(portraitScroller, selectedObj.component);
+                    StarsectorBridges.get().ensureVisible(portraitScroller, selectedObj.component);
                 }
             }
         };
@@ -104,9 +104,6 @@ public class NewGameUI extends InputScreenBase {
                 }
             }
             if(!portraitPickerOpen) portraitPicker = null;
-            if(portraitPicker != null && ensurePortraitVisible == null) {
-                ensurePortraitVisible = new ClassReflector(portraitScroller.getClass()).findDeclaredMethod("ensureVisible");
-            }
             if(lastFramePickerOpen != portraitPickerOpen) {
                 refreshIndicators();
             }

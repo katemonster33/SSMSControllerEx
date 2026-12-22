@@ -3,32 +3,14 @@ package ssms.controller.reflection;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fs.starfarer.api.ui.UIComponentAPI;
-import com.fs.starfarer.campaign.save.LoadGameDialog;
-import org.apache.log4j.Level;
-
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ui.ButtonAPI;
+import com.fs.starfarer.api.ui.UIComponentAPI;
 import com.fs.starfarer.api.ui.UIPanelAPI;
 import ssms.controller.InputScreenManager;
+import ssms.controller.reflection.compiler.StarsectorBridges;
 
 public class UIPanelReflector extends UIComponentReflector {
-    static Class<?> panelType;
-    static MethodReflector getChildItemsHandle;
     UIPanelAPI panel;
-    static
-    {
-        var panelClass = LoadGameDialog.class.getSuperclass().getSuperclass().getSuperclass();
-        if(!UIPanelAPI.class.isAssignableFrom(panelClass)) {
-            throw new RuntimeException("Panel class given did not match requirements!");
-        }
-        var reflector = new ClassReflector(panelClass);
-        var meth = reflector.getDeclaredMethod("getChildrenCopy");
-        if (meth != null) {
-            getChildItemsHandle = meth;
-            UIPanelReflector.panelType = panelClass;
-        }
-    }
 
     public UIPanelReflector(UIPanelAPI panel) {
         super(panel);
@@ -40,7 +22,7 @@ public class UIPanelReflector extends UIComponentReflector {
     }
 
     public List<?> getChildItems() {
-        return (List<?>) getChildItemsHandle.invoke(panel);
+        return StarsectorBridges.get().uiPanel.getChildrenCopy(panel);
     }
 
     public List<?> getChildItems(int ... args) {
@@ -57,10 +39,10 @@ public class UIPanelReflector extends UIComponentReflector {
         var items = getChildItems();
         if (!items.isEmpty()) {
             var lastChild = items.get(items.size() - 1);
-            if(InputScreenManager.getInstance().getDisplayPanel() != null && lastChild == InputScreenManager.getInstance().getDisplayPanel().getSubpanel()) {
+            if (InputScreenManager.getInstance().getDisplayPanel() != null && lastChild == InputScreenManager.getInstance().getDisplayPanel().getSubpanel()) {
                 lastChild = items.get(items.size() - 2);
             }
-            if(lastChild instanceof  UIComponentAPI componentAPI) {
+            if (lastChild instanceof UIComponentAPI componentAPI) {
                 return componentAPI;
             }
         }
@@ -81,12 +63,12 @@ public class UIPanelReflector extends UIComponentReflector {
     List<UIPanelAPI> getPanelsOnTopOf(UIPanelReflector pnl) {
         var parent = pnl.getParent();
         List<UIPanelAPI> panelsOnTop = new ArrayList<>();
-        if(parent != null) {
+        if (parent != null) {
             var parentReflector = new UIPanelReflector(parent);
             var parentItems = parentReflector.getChildPanels();
             int pnlIndex = parentItems.indexOf(pnl.getPanel());
-            if(pnlIndex != -1) {
-                for(pnlIndex++;pnlIndex < parentItems.size(); pnlIndex++) {
+            if (pnlIndex != -1) {
+                for (pnlIndex++; pnlIndex < parentItems.size(); pnlIndex++) {
                     panelsOnTop.add(parentItems.get(pnlIndex));
                 }
             }
@@ -99,17 +81,17 @@ public class UIPanelReflector extends UIComponentReflector {
         return getPanelsOnTopOf(this);
     }
 
-    public List<ButtonAPI> getChildButtons()  {
+    public List<ButtonAPI> getChildButtons() {
         return getChildButtons(false);
     }
 
-    public List<ButtonAPI> getChildButtons(boolean recursive)  {
+    public List<ButtonAPI> getChildButtons(boolean recursive) {
         ArrayList<ButtonAPI> output = new ArrayList<>();
         List<?> childItems = getChildItems();
-        for(Object childItem : childItems) {
+        for (Object childItem : childItems) {
             if (recursive && childItem instanceof UIPanelAPI uiPanelAPI) {
                 var reflector = new UIPanelReflector(uiPanelAPI);
-                if(reflector.getFader().getBrightness() != 0.f) {
+                if (reflector.getFader().getBrightness() != 0.f) {
                     output.addAll(reflector.getChildButtons(true));
                 }
             } else if (childItem instanceof ButtonAPI buttonAPI) {
