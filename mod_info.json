@@ -3,7 +3,7 @@
     "id": "SSMSControllerEx",
     "name": "SSMSControllerEx",
     "author": "Kate M",
-    "utility": "false",
+    "utility": "true",
     "version": { "major":"2", "minor": "0", "patch": "3" },
     "description": "Adds controller support to Starsector.",
     "gameVersion": "0.98a-RC8",
