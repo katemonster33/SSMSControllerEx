@@ -43,6 +43,7 @@ public class ControllerSettingsUI extends InputScreenBase {
                 LogicalButtons.DpadLeft, LogicalButtons.DpadRight, LogicalButtons.DpadUp, LogicalButtons.DpadDown
         };
         ArrayList<String> controllerNames = new ArrayList<>();
+        ArrayList<Controller> availableControllers = new ArrayList<>();
 
         UIPanelAPI parentPanel;
         CustomPanelAPI subpanel;
@@ -79,7 +80,9 @@ public class ControllerSettingsUI extends InputScreenBase {
             btn2.onClick((LunaUIBaseElement elem, InputEventAPI evt) -> {
                 try {
                     int indexOfController = controllerNames.indexOf(cmbReflector.getSelected());
-                    SSMSControllerModPluginEx.reconnectController(Controllers.getController(indexOfController));
+                    if (indexOfController >= 0 && indexOfController < availableControllers.size()) {
+                        SSMSControllerModPluginEx.reconnectController(availableControllers.get(indexOfController));
+                    }
                 } catch(Exception ex) {
                     Global.getLogger(getClass()).warn("Couldn't refresh controllers!", ex);
                 } finally {
@@ -118,19 +121,38 @@ public class ControllerSettingsUI extends InputScreenBase {
             }
 
             controllerNames.clear();
+            availableControllers.clear();
             int controllerActiveIndex = -1;
-            for (int i = 0; i < Controllers.getControllerCount(); i++ ) {
-                Controller con = Controllers.getController(i);
-                controllerNames.add(i + ": " + con.getName() + " [" + con.getButtonCount() + " buttons, " + con.getAxisCount() + " axes]");
-                if(SSMSControllerModPluginEx.controller.controller == con) {
-                    controllerActiveIndex = i;
+
+            for (XInputController xcon : SSMSControllerModPluginEx.getConnectedXInputControllers()) {
+                int listIdx = availableControllers.size();
+                availableControllers.add(xcon);
+                controllerNames.add(listIdx + ": " + xcon.getName() + " [" + xcon.getButtonCount() + " buttons, " + xcon.getAxisCount() + " axes]");
+                if (SSMSControllerModPluginEx.controller.controller == xcon) {
+                    controllerActiveIndex = listIdx;
                 }
             }
+
+            try {
+                SSMSControllerModPluginEx.ensureJInputInitialized();
+                for (int i = 0; i < Controllers.getControllerCount(); i++ ) {
+                    Controller con = Controllers.getController(i);
+                    int listIdx = availableControllers.size();
+                    availableControllers.add(con);
+                    controllerNames.add(listIdx + ": " + con.getName() + " [" + con.getButtonCount() + " buttons, " + con.getAxisCount() + " axes]");
+                    if(SSMSControllerModPluginEx.controller.controller == con) {
+                        controllerActiveIndex = listIdx;
+                    }
+                }
+            } catch (Exception ex) {
+                Global.getLogger(getClass()).warn("Couldn't initialize JInput controllers!", ex);
+            }
+
             String cmbText = "No controllers detected";
-            if(Controllers.getControllerCount() > 0) {
+            if(!availableControllers.isEmpty()) {
                 cmbText = controllerActiveIndex != -1 ? controllerNames.get(controllerActiveIndex) : "No controller mapped...";
                 if(controllerActiveIndex != -1) {
-                    controllerMapper = new ControllerMapper(Controllers.getController(controllerActiveIndex));
+                    controllerMapper = new ControllerMapper(availableControllers.get(controllerActiveIndex));
                 }
             }
             cmbReflector = new ComboBoxReflector(500.f, cmbText, controllerNames, "2");

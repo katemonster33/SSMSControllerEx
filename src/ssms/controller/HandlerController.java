@@ -43,6 +43,7 @@ public class HandlerController {
     EnumMap<ButtonMapping, Integer> btnIndexByMapping = new EnumMap<>(ButtonMapping.class);
     List<Pair<LogicalButtons, Boolean>> buttonEvents = new ArrayList<>();
     List<Pair<AxisMapping, Float>> axisEvents = new ArrayList<>();
+    boolean[] lastFrameButtonStates;
     float[] lastFrameAxisValues;
     float lastFramePovX, lastFramePovY;
 
@@ -85,6 +86,10 @@ public class HandlerController {
         } else {
             this.axisBtnConversionDeadzone = 0.85f;
             this.joystickDeadzone = 0.0625f;
+        }
+        lastFrameButtonStates = new boolean[controller.getButtonCount()];
+        for(int btnIdx = 0; btnIdx < controller.getButtonCount(); btnIdx++) {
+            lastFrameButtonStates[btnIdx] = controller.isButtonPressed(btnIdx);
         }
         lastFrameAxisValues = new float[controller.getAxisCount()];
         for(int axisIdx = 0; axisIdx < controller.getAxisCount(); axisIdx++) {
@@ -186,10 +191,57 @@ public class HandlerController {
         }
     }
 
-    // the actual polling happens outside our control, Starsector itself calls Controllers.poll() every frame, this method just assembles the LWJGL controller events into mapped events
+    // For LWJGL/JInput controllers, Starsector calls Controllers.poll() every frame and this method drains the LWJGL event queue.
+    // For XInputController on Windows, this method polls XInput directly and diffs button/axis/POV state against last frame.
     public void poll() {
         buttonEvents.clear();
         axisEvents.clear();
+        if (controller instanceof XInputController xinput) {
+            if (Controllers.isCreated()) {
+                Controllers.clearEvents();
+            }
+            xinput.poll();
+            if (btnMappingByIndex != null) {
+                int btnCount = Math.min(controller.getButtonCount(), btnMappingByIndex.length);
+                for (int btnIdx = 0; btnIdx < btnCount; btnIdx++) {
+                    boolean pressed = controller.isButtonPressed(btnIdx);
+                    if (pressed != lastFrameButtonStates[btnIdx]) {
+                        lastFrameButtonStates[btnIdx] = pressed;
+                        if (btnMappingByIndex[btnIdx] != null) {
+                            var btn = LogicalButtons.fromMapping(btnMappingByIndex[btnIdx]);
+                            if (btn != null) {
+                                buttonEvents.add(new Pair<>(btn, pressed));
+                            }
+                        }
+                    }
+                }
+            }
+            if (axisMappingByIndex != null) {
+                int axisCount = Math.min(controller.getAxisCount(), axisMappingByIndex.length);
+                for (int axisIdx = 0; axisIdx < axisCount; axisIdx++) {
+                    if (axisMappingByIndex[axisIdx] != null) {
+                        var axisMapping = axisMappingByIndex[axisIdx];
+                        float axisVal = getAxisValue(axisIdx);
+                        if (axisVal != lastFrameAxisValues[axisIdx]) {
+                            axisEvents.add(new Pair<>(axisMapping, axisVal));
+                            generateAxisButtonEvents(axisMapping, axisVal, lastFrameAxisValues[axisIdx]);
+                            lastFrameAxisValues[axisIdx] = axisVal;
+                        }
+                    }
+                }
+            }
+            float povX = controller.getPovX();
+            if (povX != lastFramePovX) {
+                generateAxisButtonEvents(AxisMapping.DPadX, povX, lastFramePovX);
+            }
+            float povY = controller.getPovY();
+            if (povY != lastFramePovY) {
+                generateAxisButtonEvents(AxisMapping.DPadY, povY, lastFramePovY);
+            }
+            lastFramePovX = povX;
+            lastFramePovY = povY;
+            return;
+        }
         while (Controllers.next()) {
             if(Controllers.getEventSource() == controller) {
                 if(Controllers.isEventButton()) {

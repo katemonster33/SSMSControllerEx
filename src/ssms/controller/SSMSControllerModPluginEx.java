@@ -68,6 +68,8 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
 
     static public EnumMap<Indicators,String> defaultIndicators;
     static boolean useCardinalSteering = false;
+    private static long lastXInputHotplugCheckNanos = 0L;
+    private static final long XINPUT_HOTPLUG_INTERVAL_NANOS = 1_000_000_000L; // 1 second
 
     public static SteeringController createDefaultSteering() {
         if(useCardinalSteering) {
@@ -282,6 +284,72 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         return output;
     }
 
+    static public List<XInputController> getConnectedXInputControllers() {
+        List<XInputController> connected = new ArrayList<>();
+        if (!XInputNative.isAvailable()) {
+            return connected;
+        }
+        int[] state = new int[XInputNative.STATE_ARRAY_LENGTH];
+        XInputController activeXInput = (controller != null && controller.controller instanceof XInputController)
+                ? (XInputController) controller.controller
+                : null;
+        for (int slot = 0; slot < XInputNative.MAX_USERS; slot++) {
+            if (XInputNative.getState(slot, state)) {
+                if (activeXInput != null && activeXInput.getUserIndex() == slot) {
+                    connected.add(activeXInput);
+                } else {
+                    connected.add(new XInputController(slot, false));
+                }
+            }
+        }
+        return connected;
+    }
+
+    static public void ensureJInputInitialized() throws Exception {
+        if (!Controllers.isCreated()) {
+            Controllers.create();
+            Controllers.poll();
+        }
+    }
+
+    static HandlerController createXInputHandler(XInputController xinputCon) {
+        EnumMap<Indicators, String> indicators = indicatorsByController != null
+                ? indicatorsByController.get("xbox360")
+                : defaultIndicators;
+        ControllerMapping map = XInputController.createDefaultMapping(indicators);
+        xinputCon.poll();
+        return new HandlerController(xinputCon, map);
+    }
+
+    /**
+     * Periodically checks for a newly connected Windows XInput controller when no mapped controller is active
+     * (e.g., ROG Ally switched from Desktop/Auto mode to Gamepad mode after Starsector launched).
+     * No-op on Linux/macOS or when XInput native support is unavailable.
+     */
+    static public boolean pollXInputHotplug() {
+        if (!XInputNative.isAvailable()) {
+            return false;
+        }
+        if (controller != null && controller.mapping != null) {
+            return false;
+        }
+        long now = System.nanoTime();
+        if (now - lastXInputHotplugCheckNanos < XINPUT_HOTPLUG_INTERVAL_NANOS) {
+            return false;
+        }
+        lastXInputHotplugCheckNanos = now;
+
+        int slot = XInputNative.findFirstConnectedSlot();
+        if (slot != -1) {
+            XInputController xinput = new XInputController(slot, true);
+            controller = createXInputHandler(xinput);
+            Global.getLogger(SSMSControllerModPluginEx.class).info(
+                    "Hot-plugged XInput controller detected [" + xinput.getName() + "], switching active controller.");
+            return true;
+        }
+        return false;
+    }
+
     static public void reconnectController() throws Exception{
          reconnectController(null);
     }
@@ -290,6 +358,24 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         //only works during application start lwjgl does not refresh the list if connection status changes.
         Logger logger = Global.getLogger(SSMSControllerModPluginEx.class);
         logger.setLevel(Level.INFO);
+
+        if (controllerToConnect instanceof XInputController xinput) {
+            controller = createXInputHandler(xinput);
+            logger.info("Connected to XInput controller [" + xinput.getName() + "], mappings associated successfully!");
+            return;
+        }
+
+        if (controllerToConnect == null && XInputNative.isAvailable()) {
+            int slot = XInputNative.findFirstConnectedSlot();
+            if (slot != -1) {
+                XInputController xinput = new XInputController(slot, true);
+                controller = createXInputHandler(xinput);
+                logger.info("Identified XInput controller [" + xinput.getName() + "], bypassing JInput/DirectInput.");
+                return;
+            }
+            logger.info("XInput is available, but no XInput controllers are currently connected; falling back to JInput.");
+        }
+
         if ( Controllers.isCreated() ) Controllers.destroy();
         Controllers.create();
         Controllers.poll();

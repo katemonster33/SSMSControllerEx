@@ -27,6 +27,7 @@ public class CampaignControllerListener implements EveryFrameScript {
     public void advance(float amount) {
         InputShim.advance(amount);
 
+        SSMSControllerModPluginEx.pollXInputHotplug();
         SSMSControllerModPluginEx.controller.poll();
         InputScreenManager.getInstance().startFrame();
         InputScreenManager.getInstance().preInput(amount);

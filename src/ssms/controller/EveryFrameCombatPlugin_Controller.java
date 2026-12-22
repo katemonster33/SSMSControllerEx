@@ -107,6 +107,13 @@ public class EveryFrameCombatPlugin_Controller extends BaseEveryFrameCombatPlugi
             return;
         }
         InputScreenManager man = InputScreenManager.getInstance();
+        if (SSMSControllerModPluginEx.pollXInputHotplug()) {
+            if (Global.getCurrentState() == GameState.TITLE
+                    && man.getCurrentScreen() != null
+                    && AutoMapperUI.ID.equals(man.getCurrentScreen().getId())) {
+                man.transitionToScope(InputScopeBase.ID, new Object[]{}, TitleScreenUI.ID, new Object[]{});
+            }
+        }
         HandlerController handler = SSMSControllerModPluginEx.controller;
         handler.poll();
         if(BattleScope.class.isAssignableFrom(man.getCurrentScope().getClass())) {
