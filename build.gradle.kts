@@ -8,11 +8,14 @@ import org.gradle.internal.jvm.Jvm
  */
 val modName = rootDir.name
 
+val isWindows = System.getProperty("os.name").lowercase().contains("win")
+
 /**
  * Where your Starsector game is installed to.
  * Note: On Linux, if you installed Starsector into your home directory, you have to write /home/<user>/ instead of ~/
  */
-val starsectorDirectory = "C:\\Program Files (x86)\\Fractal Softworks\\Starsector"
+val starsectorDirectory = (project.findProperty("starsectorDir") as String?)
+    ?: if (isWindows) "C:\\Program Files (x86)\\Fractal Softworks\\Starsector" else "${System.getProperty("user.home")}/starsector"
 
 /** Defaults to the name of your mod, with spaces replaced by hyphens. */
 val modFolderName = modName.replace(" ", "-")
@@ -23,7 +26,7 @@ val modFolderName = modName.replace(" ", "-")
 /** Set below to `true` to automatically create mod_info.json and Version Checker files. */
 val shouldAutomaticallyCreateMetadataFiles = true
 // Then, if above is set to true, update the rest of the information below in SECTION B.
-val modVersion = "2.0.3"
+val modVersion = "2.2.0"
 val jarFileName = "${modName.replace(" ", "-")}.jar"
 val modId = "SSMSControllerEx"
 val modAuthor = "Kate M"
@@ -42,9 +45,9 @@ val modThreadId = "00000"
 // ==============
 // ==== SECTION C: Game paths, probably won't need to change these unless you're on Unix ====
 // Note: On Linux, change the below line to `val starsectorCoreDirectory = "${starsectorDirectory}"`
-val starsectorCoreDirectory = "${starsectorDirectory}\\starsector-core"
-val starsectorModDirectory = "${starsectorDirectory}\\mods"
-val modInModsFolder = File("$starsectorModDirectory\\${modFolderName}")
+val starsectorCoreDirectory = if (isWindows) "${starsectorDirectory}\\starsector-core" else starsectorDirectory
+val starsectorModDirectory = "${starsectorDirectory}${File.separator}mods"
+val modInModsFolder = File(starsectorModDirectory, modFolderName)
 
 //
 //
