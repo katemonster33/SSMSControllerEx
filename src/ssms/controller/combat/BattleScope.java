@@ -51,12 +51,14 @@ public class BattleScope extends InputScopeBase {
         public ShipAPI ps;
         public boolean hasFighters;
         public SteeringController steeringController;
+        public HandlerController controller;
 
         public PlayerShipCache() {}
         
         public void setShip(ShipAPI ps, HandlerController gameController, CombatEngineAPI engine) {
             discard();
             this.ps = ps;
+            this.controller = gameController;
             this.hasFighters = ps.getLaunchBaysCopy().isEmpty();
             try {
                 createSteeringController(SSMSControllerModPluginEx.createDefaultSteering(), ps, gameController, engine);
@@ -72,15 +74,21 @@ public class BattleScope extends InputScopeBase {
         public boolean isForShip(ShipAPI ship) {
             return ps != null && ps.equals(ship);
         }
+
+        public boolean isForShip(ShipAPI ship, HandlerController gameController) {
+            return ps != null && ps.equals(ship) && this.controller == gameController;
+        }
         
         public void discard() {
             ps = null;
+            controller = null;
             hasFighters = false;
             if ( this.steeringController != null ) this.steeringController.discard();
             steeringController = null;
         }
 
         public void setSteeringController(SteeringController steeringController, HandlerController gameController, CombatEngineAPI engine) {
+            this.controller = gameController;
             try {
                 createSteeringController(steeringController, ps, gameController, engine);
             } catch (Throwable ex) {

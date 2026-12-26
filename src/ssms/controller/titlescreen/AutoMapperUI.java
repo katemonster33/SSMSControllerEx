@@ -121,7 +121,7 @@ public class AutoMapperUI extends InputScreenBase {
         }
         if(calibrationIndex >= buttons.length) {
             if(tempMapping != null) {
-                SSMSControllerModPluginEx.controller = new HandlerController(SSMSControllerModPluginEx.controller.controller, tempMapping);
+                SSMSControllerModPluginEx.setActiveController(new HandlerController(SSMSControllerModPluginEx.controller.controller, tempMapping));
             }
             InputScreenManager.getInstance().transitionToScope(InputScopeBase.ID, new Object[]{}, TitleScreenUI.ID, new Object[]{});
         } else {

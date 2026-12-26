@@ -1,6 +1,9 @@
 package ssms.controller;
 
-import com.fs.starfarer.api.Global;
+import org.apache.log4j.Logger;
+
+import java.util.ArrayList;
+import java.util.List;
 
 final class XInputNative {
     static final int MAX_USERS = 4;
@@ -49,15 +52,43 @@ final class XInputNative {
         if (!initialized) {
             synchronized (XInputNative.class) {
                 if (!initialized) {
+                    Logger logger = NativeLibraryLoader.getLogger();
                     try {
-                        System.loadLibrary("SSMSControllerExNative");
-                        available = nIsAvailable();
-                        if (!available) {
-                            Global.getLogger(XInputNative.class).info("XInput DLL not available on this system; falling back to JInput/DirectInput.");
+                        NativeLibraryLoader.ensureLoaded();
+                        boolean runtimeAvailable;
+                        try {
+                            runtimeAvailable = nIsAvailable();
+                            // Probe all required native methods with safe out-of-range / null arguments
+                            // so outdated DLLs missing any JNI entry point are caught immediately.
+                            nGetState(-1, null);
+                            nSetVibration(-1, 0, 0);
+                            DirectInputDeviceEx.GetVidPid(0L);
+                        } catch (UnsatisfiedLinkError ule) {
+                            available = false;
+                            NativeLibraryLoader.recordMissingMethods(ule.getMessage());
+                            if (logger != null) {
+                                logger.warn("XInput native methods missing from SSMSControllerExNative.dll (falling back to JInput/DirectInput): " + ule.getMessage());
+                            }
+                            return false;
+                        }
+
+                        available = runtimeAvailable;
+                        String loadedFrom = NativeLibraryLoader.getLoadedSource();
+                        if (available) {
+                            if (logger != null) {
+                                logger.info("Verified XInput native methods in SSMSControllerExNative.dll (loaded from " + loadedFrom + "); Windows XInput runtime is available.");
+                            }
+                        } else {
+                            if (logger != null) {
+                                logger.warn("Verified XInput native methods in SSMSControllerExNative.dll (loaded from " + loadedFrom + "), but Windows XInput runtime DLL (xinput1_4.dll/xinput1_3.dll/xinput9_1_0.dll) is not available; falling back to JInput/DirectInput.");
+                            }
                         }
                     } catch (Throwable ex) {
                         available = false;
-                        Global.getLogger(XInputNative.class).info("XInput native support unavailable (falling back to JInput/DirectInput): " + ex.getMessage());
+                        NativeLibraryLoader.recordLoadFailure(ex);
+                        if (logger != null) {
+                            logger.warn("XInput native support unavailable (falling back to JInput/DirectInput): " + ex.getMessage());
+                        }
                     } finally {
                         initialized = true;
                     }
@@ -89,16 +120,22 @@ final class XInputNative {
         }
     }
 
-    static int findFirstConnectedSlot() {
+    static List<Integer> getConnectedSlots() {
+        List<Integer> slots = new ArrayList<>();
         if (!isAvailable()) {
-            return -1;
+            return slots;
         }
         int[] state = new int[STATE_ARRAY_LENGTH];
         for (int i = 0; i < MAX_USERS; i++) {
             if (getState(i, state)) {
-                return i;
+                slots.add(i);
             }
         }
-        return -1;
+        return slots;
+    }
+
+    static int findFirstConnectedSlot() {
+        List<Integer> slots = getConnectedSlots();
+        return slots.isEmpty() ? -1 : slots.get(0);
     }
 }

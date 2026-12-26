@@ -80,7 +80,19 @@ public class InputScreenManager {
     }
     
     public void registerScreen(InputScreenBase screen) {
+        screen.syncController();
         screens.put(screen.getId(), screen);
+    }
+
+    public void syncAllScreensController() {
+        if (currentScreen != null) {
+            currentScreen.syncController();
+        }
+        for (InputScreenBase screen : screens.values()) {
+            if (screen != null) {
+                screen.syncController();
+            }
+        }
     }
     
     public void registerScope(InputScopeBase scope) {
@@ -168,6 +180,7 @@ public class InputScreenManager {
                         Global.getLogger(SSMSControllerModPluginEx.class).warn("Failed to deactivate screen, ignoring: "+currentScreen, t);
                     }
                     //horizontalAlignment = AlignmentHorizontal.right;
+                    screen.syncController();
                     screen.activate(screenArgs);
                     currentScreen = screen;
                 } catch ( Throwable t ) {
@@ -211,6 +224,7 @@ public class InputScreenManager {
                         Global.getLogger(SSMSControllerModPluginEx.class).warn("Failed to deactivate screen, ignoring: "+currentScreen, t);
                     }
                     //horizontalAlignment = AlignmentHorizontal.right;
+                    screen.syncController();
                     screen.activate(screenArgs);
                     currentScreen = screen;
                 } catch ( Throwable t ) {
@@ -244,6 +258,7 @@ public class InputScreenManager {
             InputScreenBase screen = screens.get(nextScreen.id);
             try {
                 //horizontalAlignment = AlignmentHorizontal.right;
+                screen.syncController();
                 screen.activate(nextScreen.args);
                 try {
                     if ( currentScreen!= null ) {
@@ -263,6 +278,7 @@ public class InputScreenManager {
     }
     
     public void preInput(float advance) {
+        currentScreen.syncController();
         currentScreen.preInput(advance);
     }
 

@@ -46,6 +46,24 @@ public class HandlerController {
     boolean[] lastFrameButtonStates;
     float[] lastFrameAxisValues;
     float lastFramePovX, lastFramePovY;
+    private boolean receivedInput = false;
+
+    public boolean hasReceivedInput() {
+        return receivedInput;
+    }
+
+    int getMappedPhysicalAxisCount() {
+        if (axisMappingByIndex == null) {
+            return 0;
+        }
+        int count = 0;
+        for (AxisMapping mapped : axisMappingByIndex) {
+            if (mapped != null) {
+                count++;
+            }
+        }
+        return count;
+    }
 
     public HandlerController() {
         this(new ControllerAdapter(), null);
@@ -63,10 +81,10 @@ public class HandlerController {
             axisMappingByIndex = new AxisMapping[controller.getAxisCount()];
             for(var axisData : mapping.getMappedAxes()) {
                 var index = getAxisIndex(axisData.getAxisId(), axisData.getAxisIndex(), axisIndices, controller.getAxisCount());
-                if(index != -1 && index < axisMappingByIndex.length) {
-                    if (index != 0xFF) {
-                        axisMappingByIndex[index] = axisData.getAxisMapping();
-                    }
+                if (index == 0xFF) {
+                    axisIndexByMapping.put(axisData.getAxisMapping(), index);
+                } else if(index != -1 && index < axisMappingByIndex.length) {
+                    axisMappingByIndex[index] = axisData.getAxisMapping();
                     axisIndexByMapping.put(axisData.getAxisMapping(), index);
                 }
             }
@@ -169,18 +187,26 @@ public class HandlerController {
         return false;
     }
 
+    boolean isSharedTriggerAxis() {
+        Integer lt = axisIndexByMapping.get(AxisMapping.LeftTrigger);
+        Integer rt = axisIndexByMapping.get(AxisMapping.RightTrigger);
+        return (lt != null && rt == null) || (rt != null && lt == null) || (lt != null && lt.equals(rt));
+    }
+
     void generateAxisButtonEvents(AxisMapping axisMapping, float curVal, float lastFrameVal) {
         switch(axisMapping) {
             case LeftTrigger -> {
                 generateAxisButtonEvent(LogicalButtons.LeftTrigger, curVal, lastFrameVal, this::isUpperAxisBtnLimitReached);
-                if(!axisIndexByMapping.containsKey(AxisMapping.RightTrigger)) {
+                if (isSharedTriggerAxis()) {
                     generateAxisButtonEvent(LogicalButtons.RightTrigger, curVal, lastFrameVal, this::isLowerAxisBtnLimitReached);
                 }
             }
             case RightTrigger -> {
-                generateAxisButtonEvent(LogicalButtons.RightTrigger, curVal, lastFrameVal, this::isUpperAxisBtnLimitReached);
-                if(!axisIndexByMapping.containsKey(AxisMapping.LeftTrigger)) {
-                    generateAxisButtonEvent(LogicalButtons.LeftTrigger, curVal, lastFrameVal, this::isLowerAxisBtnLimitReached);
+                if (isSharedTriggerAxis()) {
+                    generateAxisButtonEvent(LogicalButtons.LeftTrigger, curVal, lastFrameVal, this::isUpperAxisBtnLimitReached);
+                    generateAxisButtonEvent(LogicalButtons.RightTrigger, curVal, lastFrameVal, this::isLowerAxisBtnLimitReached);
+                } else {
+                    generateAxisButtonEvent(LogicalButtons.RightTrigger, curVal, lastFrameVal, this::isUpperAxisBtnLimitReached);
                 }
             }
             default -> {
@@ -240,6 +266,9 @@ public class HandlerController {
             }
             lastFramePovX = povX;
             lastFramePovY = povY;
+            if (!buttonEvents.isEmpty() || !axisEvents.isEmpty()) {
+                receivedInput = true;
+            }
             return;
         }
         while (Controllers.next()) {
@@ -275,6 +304,9 @@ public class HandlerController {
         }
         lastFramePovX = controller.getPovX();
         lastFramePovY = controller.getPovY();
+        if (!buttonEvents.isEmpty() || !axisEvents.isEmpty()) {
+            receivedInput = true;
+        }
     }
 
     int getButtonEvent(LogicalButtons btn, List<Pair<LogicalButtons, Boolean>> eventsLst) {
@@ -314,10 +346,14 @@ public class HandlerController {
     }
 
     boolean isTriggerRight() {
-        if(axisIndexByMapping.containsKey(AxisMapping.RightTrigger)) {
-            return controller.getAxisValue(axisIndexByMapping.get(AxisMapping.RightTrigger)) >= axisBtnConversionDeadzone;
-        } else if(axisIndexByMapping.containsKey(AxisMapping.LeftTrigger)){
-            return controller.getAxisValue(axisIndexByMapping.get(AxisMapping.LeftTrigger)) <= -axisBtnConversionDeadzone;
+        Integer lt = axisIndexByMapping.get(AxisMapping.LeftTrigger);
+        Integer rt = axisIndexByMapping.get(AxisMapping.RightTrigger);
+        if (rt != null && !rt.equals(lt)) {
+            return controller.getAxisValue(rt) >= axisBtnConversionDeadzone;
+        } else if (lt != null) {
+            return controller.getAxisValue(lt) <= -axisBtnConversionDeadzone;
+        } else if (rt != null) {
+            return controller.getAxisValue(rt) <= -axisBtnConversionDeadzone;
         }
         return false;
     }
@@ -334,7 +370,7 @@ public class HandlerController {
         float val = 0.f;
         try {
             Integer axisIdxRaw = axisIndexByMapping.get(axisMapping);
-            if(axisIdxRaw == null) {
+            if(axisIdxRaw == null || axisIdxRaw == 0xFF) {
                 if(axisMapping == AxisMapping.DPadX) {
                     return controller.getPovX();
                 } else if(axisMapping == AxisMapping.DPadY) {

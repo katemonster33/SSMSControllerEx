@@ -70,6 +70,10 @@ public class InputScreenBase {
         controller = SSMSControllerModPluginEx.controller;
     }
 
+    public void syncController() {
+        this.controller = SSMSControllerModPluginEx.controller;
+    }
+
     public List<Pair<Indicators, String>> getIndicators() {
         return indicators;
     }
@@ -119,6 +123,7 @@ public class InputScreenBase {
     }
 
     public final void processControllerEvents(float advance, List<Pair<LogicalButtons, Boolean>> buttonEvents, List<Pair<AxisMapping, Float>> axisEvents) {
+        this.controller = SSMSControllerModPluginEx.controller;
         for (var btnEvent : buttonEvents) {
             if (!btnEvent.two) {
                 var btnHandler = buttonHandlers.get(btnEvent.one);

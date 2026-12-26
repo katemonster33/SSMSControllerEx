@@ -11,7 +11,7 @@ LazyLib - https://github.com/LazyWizard/lazylib
 * Allows controlling the player ship with the left joystick, and navigating menus in UIs with the directional pad. Additionally, map elements can be navigated with a combination of the left joystick (crosshair), right joystick (camera), triggers (zoom) and A/Cross button (Selection of element pointed at with crosshair)
 
 ## Installation (WINDOWS ONLY)
-After unzipping the mod contents to mods\SSMSControllerEx , from the SSMSControllerEx\native\windows folder, copy SSMSControllerExNative.dll to the folder Starsector\starsector-core\native\windows . If your controller worked in the previous version of SSMSControllerEx you shouldn't notice any difference in behavior. This step should ensure that just about any controller with a layout similar to an X-Box controller should work with the mod. To be clear, this is ONLY necessary on windows.
+Simply extract the release zip to `mods\SSMSControllerEx`. Starting in v2.2.1, `SSMSControllerExNative.dll` is loaded automatically from `mods\SSMSControllerEx\native\windows\` (no manual copy to `starsector-core\native\windows\` is required). If you are upgrading from an older version and previously copied `SSMSControllerExNative.dll` into `Starsector\starsector-core\native\windows`, delete or replace that older copy so it cannot interfere. If your controller uses Steam Input (such as a Steam Controller), launch Starsector through Steam so Steam Input exposes a virtual XInput controller.
 
 ## Installation (SteamOS and Linux devices)
 Known to help with:

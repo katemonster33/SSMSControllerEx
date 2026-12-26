@@ -70,6 +70,12 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
     static boolean useCardinalSteering = false;
     private static long lastXInputHotplugCheckNanos = 0L;
     private static final long XINPUT_HOTPLUG_INTERVAL_NANOS = 1_000_000_000L; // 1 second
+    private static boolean preferXInputHotplug = true;
+
+    public static void setActiveController(HandlerController newController) {
+        controller = newController != null ? newController : new HandlerController();
+        InputScreenManager.getInstance().syncAllScreensController();
+    }
 
     public static SteeringController createDefaultSteering() {
         if(useCardinalSteering) {
@@ -166,6 +172,7 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         man.registerScreen(new LoadGameUI());
         man.registerScreen(new NewGameUI());
         man.registerScreen(new ControllerSettingsUI());
+        man.registerScreen(new NativeDllErrorUI());
         man.registerScreen(new CodexUI());
         man.registerScreen(new CampaignTransitionUI());
     }
@@ -322,15 +329,17 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
     }
 
     /**
-     * Periodically checks for a newly connected Windows XInput controller when no mapped controller is active
-     * (e.g., ROG Ally switched from Desktop/Auto mode to Gamepad mode after Starsector launched).
+     * Periodically checks for a newly connected Windows XInput controller when XInput is not yet active
+     * (e.g., Steam Input attaching after launch, wireless Xbox controller turning on late, or ROG Ally
+     * switching from Desktop/Auto mode to Gamepad mode after Starsector launched).
+     * Respects explicit manual selection of a JInput controller from Controller Settings.
      * No-op on Linux/macOS or when XInput native support is unavailable.
      */
     static public boolean pollXInputHotplug() {
-        if (!XInputNative.isAvailable()) {
+        if (!XInputNative.isAvailable() || !preferXInputHotplug) {
             return false;
         }
-        if (controller != null && controller.mapping != null) {
+        if (controller != null && controller.controller instanceof XInputController) {
             return false;
         }
         long now = System.nanoTime();
@@ -339,12 +348,31 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         }
         lastXInputHotplugCheckNanos = now;
 
-        int slot = XInputNative.findFirstConnectedSlot();
-        if (slot != -1) {
-            XInputController xinput = new XInputController(slot, true);
-            controller = createXInputHandler(xinput);
-            Global.getLogger(SSMSControllerModPluginEx.class).info(
-                    "Hot-plugged XInput controller detected [" + xinput.getName() + "], switching active controller.");
+        boolean hasMappedFallback = controller != null && controller.mapping != null;
+        List<Integer> connectedSlots = XInputNative.getConnectedSlots();
+        int chosenSlot = -1;
+        if (!hasMappedFallback || !controller.hasReceivedInput()) {
+            if (!connectedSlots.isEmpty()) {
+                chosenSlot = connectedSlots.get(0);
+            }
+        } else {
+            int[] state = new int[XInputNative.STATE_ARRAY_LENGTH];
+            for (int slot : connectedSlots) {
+                if (XInputNative.getState(slot, state) && XInputController.hasActiveInput(state)) {
+                    chosenSlot = slot;
+                    break;
+                }
+            }
+        }
+        if (chosenSlot != -1) {
+            Logger logger = Global.getLogger(SSMSControllerModPluginEx.class);
+            logger.setLevel(Level.INFO);
+            for (int slot : connectedSlots) {
+                logger.info("Found XInput controller: XInput Controller " + (slot + 1) + " (slot " + slot + ")");
+            }
+            XInputController xinput = new XInputController(chosenSlot, true);
+            setActiveController(createXInputHandler(xinput));
+            logger.info("Hot-plugged XInput controller detected [" + xinput.getName() + "] (" + connectedSlots.size() + " XInput controller(s) connected), switching active controller.");
             return true;
         }
         return false;
@@ -360,26 +388,36 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         logger.setLevel(Level.INFO);
 
         if (controllerToConnect instanceof XInputController xinput) {
-            controller = createXInputHandler(xinput);
+            preferXInputHotplug = true;
+            setActiveController(createXInputHandler(xinput));
             logger.info("Connected to XInput controller [" + xinput.getName() + "], mappings associated successfully!");
             return;
         }
 
-        if (controllerToConnect == null && XInputNative.isAvailable()) {
-            int slot = XInputNative.findFirstConnectedSlot();
-            if (slot != -1) {
-                XInputController xinput = new XInputController(slot, true);
-                controller = createXInputHandler(xinput);
-                logger.info("Identified XInput controller [" + xinput.getName() + "], bypassing JInput/DirectInput.");
-                return;
+        if (controllerToConnect == null) {
+            preferXInputHotplug = true;
+            if (XInputNative.isAvailable()) {
+                List<Integer> connectedSlots = XInputNative.getConnectedSlots();
+                if (!connectedSlots.isEmpty()) {
+                    for (int s : connectedSlots) {
+                        logger.info("Found XInput controller: XInput Controller " + (s + 1) + " (slot " + s + ")");
+                    }
+                    int slot = connectedSlots.get(0);
+                    XInputController xinput = new XInputController(slot, true);
+                    setActiveController(createXInputHandler(xinput));
+                    logger.info("Identified XInput controller [" + xinput.getName() + "] (" + connectedSlots.size() + " XInput controller(s) connected), bypassing JInput/DirectInput.");
+                    return;
+                }
+                logger.info("XInput is available (loaded from " + NativeLibraryLoader.getLoadedSource() + "), but 0 XInput controllers were found across slots 0-3; falling back to JInput.");
             }
-            logger.info("XInput is available, but no XInput controllers are currently connected; falling back to JInput.");
+        } else {
+            preferXInputHotplug = false;
         }
 
         if ( Controllers.isCreated() ) Controllers.destroy();
         Controllers.create();
         Controllers.poll();
-        controller = null;
+        HandlerController selectedController = null;
         
         //"Controller (XBOX 360 For Windows)"
         /*
@@ -433,7 +471,14 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
                 if(con.getButtonCount() == 0) {
                     continue;
                 }
+                if (controllerToConnect == null && con.getAxisCount() < 2) {
+                    if (oldMappingsJson != null && oldMappingsJson.has(con.getName())) {
+                        logger.info("Skipping non-gamepad JInput device [" + con.getName() + "] during auto-detection (axes=" + con.getAxisCount() + ", buttons=" + con.getButtonCount() + ").");
+                    }
+                    continue;
+                }
                 ControllerMapping conMap = null;
+                boolean matchedLegacyConfig = false;
                 String guid = getControllerGuid(con);
                 if (guid != null) {
                     if(controllerMappingDB == null) {
@@ -452,40 +497,47 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
                 }
                 if(conMap == null) {
                     //String conName = con.getName(); //new StringBuilder(con.getName()).append("(").append(con.getAxisCount()).append(",").append(con.getButtonCount()).append(")").toString();
-                    if(oldMappingsJson.has(con.getName())) {
+                    if(oldMappingsJson != null && oldMappingsJson.has(con.getName())) {
                         var obj = oldMappingsJson.getJSONObject(con.getName());
                         conMap = createMappingFromLegacyJson(con.getName(), obj);
                         conMap.indicators = indicatorsByController.get(conMap.indicatorProfile);
+                        matchedLegacyConfig = true;
                         Global.getLogger(SSMSControllerModPluginEx.class).log(Level.INFO, "Successfully matched controller name in legacy config [" + con.getName() + "]");
                     }
                 }
                 if ( conMap != null ) {
                     con.poll();
-                    controller = new HandlerController(con, conMap);
+                    HandlerController candidate = new HandlerController(con, conMap);
+                    if (controllerToConnect == null && matchedLegacyConfig && candidate.getMappedPhysicalAxisCount() < 2) {
+                        logger.info("Skipping legacy config match for JInput device [" + con.getName() + "]: matched fewer than 2 physical axes (found " + candidate.getMappedPhysicalAxisCount() + ").");
+                        continue;
+                    }
+                    selectedController = candidate;
                     Global.getLogger(SSMSControllerModPluginEx.class).log(Level.INFO, "Identified controller [" + con.getName() + "], mappings associated successfully!");
                     break;
                 } else if(controllerToConnect != null) {
                     con.poll();
-                    controller = new HandlerController(con, null);
+                    selectedController = new HandlerController(con, null);
                     Global.getLogger(SSMSControllerModPluginEx.class).log(Level.INFO, "Identified controller [" + con.getName() + "], no mappings loaded!!");
                     break;
                 }
             }
         }
-        if(controller == null) {
+        if(selectedController == null) {
             for (int i = 0; i < Controllers.getControllerCount(); i++) {
                 Controller con = Controllers.getController(i);
                 if (con.getButtonCount() > 6 && con.getAxisCount() >= 2) {
-                    controller = new HandlerController(con, null);
+                    selectedController = new HandlerController(con, null);
                     Global.getLogger(SSMSControllerModPluginEx.class).log(Level.INFO, "Identified controller [" + con.getName() + "], no mappings loaded!!");
                     break;
                 }
             }
         }
-        if ( controller == null ) {
-            controller = new HandlerController();
-            controller.poll();
-        } 
+        if ( selectedController == null ) {
+            selectedController = new HandlerController();
+            selectedController.poll();
+        }
+        setActiveController(selectedController); 
     }
 
     static int fixAxisIndex(int axisIdx, List<Pair<Integer, Integer>> realIndices) {
@@ -542,6 +594,9 @@ public final class SSMSControllerModPluginEx extends BaseModPlugin {
         String platform = System.getProperty("os.name");
         try {
             if(platform.contains("Windows")) {
+                if (!NativeLibraryLoader.isLoaded() || NativeLibraryLoader.hasLoadError()) {
+                    return null;
+                }
                 var privateDev = JInputBridges.controller(con.getClass()).getTarget(con);
                 var device = JInputBridges.directInputTarget(privateDev.getClass()).getDevice(privateDev);
                 var address = JInputBridges.directInputDevice(device.getClass()).getAddress(device);

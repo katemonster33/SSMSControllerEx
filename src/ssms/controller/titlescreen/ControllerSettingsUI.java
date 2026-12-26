@@ -269,7 +269,7 @@ public class ControllerSettingsUI extends InputScreenBase {
             } else if (parsedBtn) {
                 ControllerMapping mapping = SSMSControllerModPluginEx.controller.mapping == null ? new ControllerMapping() : SSMSControllerModPluginEx.controller.mapping;
                 controllerMapper.setMappingIndices(buttonToMap, mapping);
-                SSMSControllerModPluginEx.controller = new HandlerController(SSMSControllerModPluginEx.controller.controller, mapping);
+                SSMSControllerModPluginEx.setActiveController(new HandlerController(SSMSControllerModPluginEx.controller.controller, mapping));
                 parsedBtn = false;
                 buttonToMap = null;
                 controllerSettingsPanel.refreshList();

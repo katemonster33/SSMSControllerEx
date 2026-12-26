@@ -57,7 +57,7 @@ public class XInputController implements Controller {
     };
 
     private static final long DISCONNECTED_RETRY_NANOS = 500_000_000L; // 500 ms
-    private static final long SLOT_SCAN_INTERVAL_NANOS = 200_000_000L; // 200 ms
+    private static final long SLOT_SCAN_INTERVAL_NANOS = 50_000_000L; // 50 ms while searching for first active input
 
     private int userIndex;
     private final boolean autoSwitchSlot;
@@ -110,7 +110,7 @@ public class XInputController implements Controller {
         }
     }
 
-    private static boolean hasActiveInput(int[] state) {
+    static boolean hasActiveInput(int[] state) {
         if (state[XInputNative.IDX_BUTTONS] != 0) return true;
         if (state[XInputNative.IDX_LEFT_TRIGGER] > 30 || state[XInputNative.IDX_RIGHT_TRIGGER] > 30) return true;
         if (Math.abs(state[XInputNative.IDX_THUMB_LX]) > 10000 || Math.abs(state[XInputNative.IDX_THUMB_LY]) > 10000) return true;
@@ -136,9 +136,7 @@ public class XInputController implements Controller {
 
     private void applyState(int[] state) {
         int packet = state[XInputNative.IDX_PACKET];
-        if (hasLastPacket && packet != lastPacketNumber) {
-            hasReceivedInput = true;
-        } else if (!hasReceivedInput && hasActiveInput(state)) {
+        if (!hasReceivedInput && hasActiveInput(state)) {
             hasReceivedInput = true;
         }
         lastPacketNumber = packet;
@@ -181,7 +179,10 @@ public class XInputController implements Controller {
                 applyState(rawState);
             } else {
                 if (connected) {
-                    Global.getLogger(XInputController.class).info("XInput Controller " + (userIndex + 1) + " disconnected.");
+                    org.apache.log4j.Logger logger = NativeLibraryLoader.getLogger();
+                    if (logger != null) {
+                        logger.info("XInput Controller " + (userIndex + 1) + " disconnected.");
+                    }
                 }
                 connected = false;
                 hasLastPacket = false;
@@ -195,21 +196,28 @@ public class XInputController implements Controller {
             for (int slot = 0; slot < XInputNative.MAX_USERS; slot++) {
                 if (slot == userIndex) continue;
                 if (XInputNative.getState(slot, probeState)) {
-                    boolean active = hasActiveInput(probeState)
-                            || (baselineSlotKnown[slot] && probeState[XInputNative.IDX_PACKET] != baselineSlotPackets[slot]);
+                    boolean active = hasActiveInput(probeState);
                     if (!connected || active) {
-                        Global.getLogger(XInputController.class).info("Switching active XInput slot from " + (userIndex + 1) + " to " + (slot + 1));
+                        org.apache.log4j.Logger logger = NativeLibraryLoader.getLogger();
+                        if (logger != null) {
+                            logger.info("Switching active XInput slot from " + (userIndex + 1) + " to " + (slot + 1));
+                        }
                         userIndex = slot;
                         connected = true;
                         hasLastPacket = false;
                         if (active) {
                             hasReceivedInput = true;
                         }
+                        baselineSlotKnown[slot] = true;
+                        baselineSlotPackets[slot] = probeState[XInputNative.IDX_PACKET];
                         applyState(probeState);
                         break;
                     }
                     baselineSlotKnown[slot] = true;
                     baselineSlotPackets[slot] = probeState[XInputNative.IDX_PACKET];
+                } else {
+                    baselineSlotKnown[slot] = false;
+                    baselineSlotPackets[slot] = 0;
                 }
             }
         }

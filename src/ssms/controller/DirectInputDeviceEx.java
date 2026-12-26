@@ -8,6 +8,6 @@ final class DirectInputDeviceEx {
     }
 
     static {
-        System.loadLibrary("SSMSControllerExNative");
+        NativeLibraryLoader.ensureLoaded();
     }
 }

@@ -25,7 +25,6 @@ import java.util.List;
 public class MessageBoxScreen extends InputScreenBase {
     public static final String ID = "MessageBox";
     String uiToReturnTo;
-    HandlerController controller;
     MessageBoxReflector dialogReflector;
     MessageBoxReflector dialogToReturnTo;
     List<ButtonAPI> dialogOptions;

@@ -33,6 +33,7 @@ import java.util.List;
 
 import ssms.controller.reflection.CombatStateReflector;
 import ssms.controller.titlescreen.AutoMapperUI;
+import ssms.controller.titlescreen.NativeDllErrorUI;
 import ssms.controller.titlescreen.TitleScreenUI;
 //import org.apache.log4j.Level;
 
@@ -58,7 +59,14 @@ public class EveryFrameCombatPlugin_Controller extends BaseEveryFrameCombatPlugi
         nextLog = 0;
         skipFrame = true;
         if(Global.getCurrentState() == GameState.TITLE) {
-            if(SSMSControllerModPluginEx.controller != null) {
+            if (NativeLibraryLoader.shouldShowErrorPopup()) {
+                if (!InputScreenManager.getInstance().transitionToScope(InputScopeBase.ID, new Object[]{}, NativeDllErrorUI.ID, new Object[]{})) {
+                    Global.getLogger(SSMSControllerModPluginEx.class).fatal("Failed to transition to NativeDllError UI!");
+                } else {
+                    skipFrame = false;
+                    initDone = true;
+                }
+            } else if(SSMSControllerModPluginEx.controller != null) {
                 if(SSMSControllerModPluginEx.controller.mapping == null) {
                     if(!InputScreenManager.getInstance().transitionToScope(InputScopeBase.ID, new Object[]{}, AutoMapperUI.ID, new Object[]{})) {
                         Global.getLogger(SSMSControllerModPluginEx.class).fatal("Failed to transition to AutoMapper UI!");
@@ -100,7 +108,12 @@ public class EveryFrameCombatPlugin_Controller extends BaseEveryFrameCombatPlugi
 
     @Override
     public void processInputPreCoreControls(float amount, List<InputEventAPI> events) {
-        if ( skipFrame ) return;
+        if ( skipFrame ) {
+            if (SSMSControllerModPluginEx.pollXInputHotplug()) {
+                init(Global.getCombatEngine());
+            }
+            return;
+        }
         if(!initDone) {
             init(Global.getCombatEngine());
             skipFrame = false;
@@ -123,7 +136,7 @@ public class EveryFrameCombatPlugin_Controller extends BaseEveryFrameCombatPlugi
 
                 ShipAPI ps = getControlledShip();
                 if (ps != null && battleScope.engine.isEntityInPlay(ps)) {
-                    if (!battleScope.psCache.isForShip(ps)) {
+                    if (!battleScope.psCache.isForShip(ps, handler)) {
                         battleScope.psCache.setShip(ps, handler, battleScope.engine);
                     }
                 }
